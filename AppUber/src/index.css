@@ -140,3 +140,19 @@ legend { font-weight: 600; padding: 0 6px; }
 .results li + li { border-top: 1px solid var(--border); }
 .results button { width: 100%; text-align: left; font: inherit; font-size: 0.9rem; padding: 10px 12px; background: var(--surface); color: var(--text); border: 0; cursor: pointer; }
 .results button:hover { background: var(--bg); }
+
+/* Evita que los campos se salgan de la tarjeta */
+input, select, textarea { width: 100%; min-width: 0; }
+label, .grid-2 > * { min-width: 0; }
+
+/* Panel de administrador */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.kpi { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: grid; gap: 4px; }
+.kpi-value { font-size: 1.5rem; font-weight: 700; }
+.kpi-label { font-size: 0.85rem; color: var(--muted); }
+.segmented-sm { display: inline-grid; grid-auto-flow: column; width: auto; }
+.segmented-sm button { padding: 6px 14px; font-size: 0.9rem; }
+.badge { font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; vertical-align: middle; }
+.badge-pending { background: #fff3cd; color: #8a6d00; }
+.badge-approved { background: var(--ok-bg); color: var(--ok); }
+.badge-suspended, .badge-rejected { background: var(--error-bg); color: var(--error); }

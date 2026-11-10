@@ -12,6 +12,13 @@ interface Estimate {
   estimated_fare: number
 }
 
+interface LatLng {
+  latitude?: number | string
+  longitude?: number | string
+}
+
+// La respuesta del backend cambia de forma según el estado:
+// "request" trae las coordenadas directo; "trip" las trae dentro de .request y el conductor dentro de .driver
 interface ActiveRide {
   id: number
   status: string
@@ -22,10 +29,18 @@ interface ActiveRide {
   origin_longitude?: number | string
   destination_latitude?: number | string
   destination_longitude?: number | string
+  request?: {
+    origin_name?: string
+    destination_name?: string
+    origin_latitude?: number | string
+    origin_longitude?: number | string
+    destination_latitude?: number | string
+    destination_longitude?: number | string
+  }
   driver?: {
     rating_average: number
     user: { name: string; phone: string }
-    latest_location?: { latitude: number | string; longitude: number | string } | null
+    latest_location?: LatLng | null
   }
   vehicle?: { plate: string; brand: string; model: string; color: string }
 }
@@ -59,7 +74,6 @@ interface SearchResult {
   lon: string
 }
 
-// Valor del selector según el punto elegido: mi ubicación, un lugar de la lista o un punto personalizado
 function selectValue(point: Point | null) {
   if (!point) return ''
   if (point.name === MY_LOCATION) return 'me'
@@ -67,13 +81,18 @@ function selectValue(point: Point | null) {
   return i >= 0 ? `p${i}` : 'custom'
 }
 
-// Distancia en línea recta entre dos puntos (fórmula de Haversine), en km
 function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number) {
   const toRad = (v: number) => (v * Math.PI) / 180
   const dLat = toRad(lat2 - lat1)
   const dLng = toRad(lng2 - lng1)
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
   return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+// Lee las coordenadas estén donde estén (en la raíz o dentro de .request)
+function coordOf(active: ActiveRide, field: 'origin_latitude' | 'origin_longitude' | 'destination_latitude' | 'destination_longitude') {
+  const v = active[field] ?? active.request?.[field]
+  return v === undefined || v === null ? undefined : Number(v)
 }
 
 export default function ClientHome() {
@@ -100,7 +119,6 @@ export default function ClientHome() {
     destination_longitude: destination!.longitude,
   })
 
-  // Pide la ubicación actual del navegador y la usa como origen
   const locateMe = useCallback(() => {
     if (!navigator.geolocation) {
       setGeoMessage('Tu navegador no permite obtener la ubicación. Marca el origen en el mapa.')
@@ -119,13 +137,11 @@ export default function ClientHome() {
     )
   }, [])
 
-  // Al abrir el panel, intenta usar la ubicación actual como origen
   useEffect(() => {
     const t = setTimeout(locateMe, 0)
     return () => clearTimeout(t)
   }, [locateMe])
 
-  // Al tocar el mapa se fija el punto que esté seleccionado (origen o destino)
   const handlePick = (latitude: number, longitude: number) => {
     const point = { name: `Punto en el mapa (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`, latitude, longitude }
     if (picking === 'origin') {
@@ -137,7 +153,6 @@ export default function ClientHome() {
     setEstimate(null)
   }
 
-  // Cambios en los selectores de origen y destino
   const handleOriginSelect = (value: string) => {
     if (value === 'me') {
       locateMe()
@@ -157,7 +172,6 @@ export default function ClientHome() {
     }
   }
 
-  // Busca direcciones o lugares de Neiva con el buscador gratuito de OpenStreetMap (Nominatim)
   const handleSearch = async () => {
     if (query.trim().length < 3) return
     setSearching(true)
@@ -191,14 +205,35 @@ export default function ClientHome() {
     setEstimate(null)
   }
 
-  // Ubicación en tiempo real del mototaxi (llega en /client/active cada 5 segundos)
+  // Ubicación en tiempo real del mototaxi
   const driverLocation = active?.driver?.latest_location
-  const driverPoint: Point | null = driverLocation
-    ? { name: 'Tu mototaxi', latitude: Number(driverLocation.latitude), longitude: Number(driverLocation.longitude) }
+  const driverPoint: Point | null =
+    driverLocation && driverLocation.latitude !== undefined && driverLocation.longitude !== undefined
+      ? { name: 'Tu mototaxi', latitude: Number(driverLocation.latitude), longitude: Number(driverLocation.longitude) }
+      : null
+
+  // Origen y destino del viaje activo (vengan en la raíz o dentro de .request)
+  const activeOrigin: Point | null = active
+    ? (() => {
+        const lat = coordOf(active, 'origin_latitude')
+        const lng = coordOf(active, 'origin_longitude')
+        return lat !== undefined && lng !== undefined ? { name: 'Origen', latitude: lat, longitude: lng } : null
+      })()
     : null
+  const activeDestination: Point | null = active
+    ? (() => {
+        const lat = coordOf(active, 'destination_latitude')
+        const lng = coordOf(active, 'destination_longitude')
+        return lat !== undefined && lng !== undefined ? { name: 'Destino', latitude: lat, longitude: lng } : null
+      })()
+    : null
+
+  const originName = active?.origin_name ?? active?.request?.origin_name
+  const destinationName = active?.destination_name ?? active?.request?.destination_name
+
   const pickupKm =
-    driverPoint && active?.origin_latitude !== undefined && active.status === 'assigned'
-      ? distanceKm(driverPoint.latitude, driverPoint.longitude, Number(active.origin_latitude), Number(active.origin_longitude))
+    driverPoint && activeOrigin && active?.status === 'assigned'
+      ? distanceKm(driverPoint.latitude, driverPoint.longitude, activeOrigin.latitude, activeOrigin.longitude)
       : null
 
   const samePoint =
@@ -219,7 +254,6 @@ export default function ClientHome() {
     try {
       const { data } = await api.get('/client/active')
       const next: ActiveRide | null = data.has_active ? data.data : null
-      // Si el viaje activo acaba de terminar, refresca el historial
       if (hadActive.current && !next) await loadTrips()
       hadActive.current = !!next
       setActive(next)
@@ -228,13 +262,12 @@ export default function ClientHome() {
     }
   }, [loadTrips])
 
-  // Seguimiento "en tiempo real": consulta el viaje activo cada 5 segundos
   useEffect(() => {
     const first = setTimeout(() => {
       void loadActive()
       void loadTrips()
     }, 0)
-    const timer = setInterval(() => void loadActive(), 5000)
+    const timer = setInterval(() => void loadActive(), 3000)
     return () => {
       clearTimeout(first)
       clearInterval(timer)
@@ -299,21 +332,20 @@ export default function ClientHome() {
         <section className="card">
           <h2>{STATUS_TEXT[active.status] ?? active.status}</h2>
           {active.status === 'requested' && <div className="pulse" aria-hidden />}
-          {active.origin_latitude !== undefined && active.destination_latitude !== undefined && (
-            <MapView
-              origin={{ name: 'Origen', latitude: Number(active.origin_latitude), longitude: Number(active.origin_longitude) }}
-              destination={{ name: 'Destino', latitude: Number(active.destination_latitude), longitude: Number(active.destination_longitude) }}
-              driver={driverPoint}
-            />
+          {(driverPoint || activeOrigin) && (
+            <MapView origin={activeOrigin} destination={activeDestination} driver={driverPoint} />
+          )}
+          {active.status === 'assigned' && !driverPoint && (
+            <p className="muted">Tu conductor va en camino. Su ubicación aparecerá en el mapa en unos segundos.</p>
           )}
           {pickupKm !== null && (
             <p className="eta">
               {'\u{1F3CD}\uFE0F'} Tu mototaxi está a <strong>{pickupKm < 1 ? `${Math.round(pickupKm * 1000)} m` : `${pickupKm.toFixed(1)} km`}</strong> de ti
             </p>
           )}
-          {active.origin_name && (
+          {originName && (
             <p className="route">
-              {active.origin_name} → {active.destination_name}
+              {originName} → {destinationName}
             </p>
           )}
           {active.driver && (
@@ -402,6 +434,13 @@ export default function ClientHome() {
           </div>
 
           <MapView origin={origin} destination={destination} onPick={handlePick} />
+
+          <dl className="points">
+            <dt>Origen</dt>
+            <dd>{origin?.name ?? 'Sin marcar'}</dd>
+            <dt>Destino</dt>
+            <dd>{destination?.name ?? 'Sin marcar'}</dd>
+          </dl>
 
           {!origin || !destination ? (
             <p className="muted">Marca el origen y el destino para calcular la tarifa.</p>

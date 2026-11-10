@@ -12,6 +12,8 @@ interface Props {
   origin?: Point | null
   destination?: Point | null
   driver?: Point | null
+  route?: [number, number][]
+  extra?: Point[]
   onPick?: (latitude: number, longitude: number) => void
 }
 
@@ -60,7 +62,7 @@ function FitView({ points }: { points: Point[] }) {
   return null
 }
 
-export default function MapView({ origin, destination, driver, onPick }: Props) {
+export default function MapView({ origin, destination, driver, route, extra, onPick }: Props) {
   const [expanded, setExpanded] = useState(false)
 
   // Con el mapa ampliado: Esc lo cierra y la página de fondo no se desplaza
@@ -116,6 +118,21 @@ export default function MapView({ origin, destination, driver, onPick }: Props) 
           />
         )}
 
+        {route && route.length > 1 && (
+          <Polyline positions={route} pathOptions={{ color: '#05944f', weight: 5, opacity: 0.8 }} />
+        )}
+
+        {extra?.map((p) => (
+          <CircleMarker
+            key={`${p.name}-${p.latitude}-${p.longitude}`}
+            center={[p.latitude, p.longitude]}
+            radius={8}
+            pathOptions={{ color: '#ffffff', weight: 2, fillColor: '#f5a623', fillOpacity: 1 }}
+          >
+            <Tooltip direction="top" offset={[0, -8]}>{p.name}</Tooltip>
+          </CircleMarker>
+        ))}
+
         {driver && (
           <Marker position={[driver.latitude, driver.longitude]} icon={driverIcon}>
             <Tooltip direction="top" offset={[0, -20]} permanent>{driver.name}</Tooltip>
@@ -123,7 +140,7 @@ export default function MapView({ origin, destination, driver, onPick }: Props) 
         )}
 
         <ClickHandler onPick={onPick} />
-        <FitView points={[origin, destination, driver].filter((p): p is Point => !!p)} />
+        <FitView points={[origin, destination, driver, ...(extra ?? [])].filter((p): p is Point => !!p)} />
         <ResizeHandler expanded={expanded} />
       </MapContainer>
 
