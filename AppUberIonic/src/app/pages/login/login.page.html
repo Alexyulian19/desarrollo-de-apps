@@ -1,0 +1,23 @@
+﻿<ion-content class="ion-padding">
+  <h1 style="text-align:center; font-weight:800; font-size:2.2rem; margin:32px 0">AppUber</h1>
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>Iniciar sesión</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <ion-list>
+        <ion-item>
+          <ion-input label="Correo o teléfono" labelPlacement="stacked" [(ngModel)]="login"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-input label="Contraseña" labelPlacement="stacked" type="password" [(ngModel)]="password"></ion-input>
+        </ion-item>
+      </ion-list>
+      <ion-text color="danger" *ngIf="error"><p>{{ error }}</p></ion-text>
+      <ion-button expand="block" (click)="onSubmit()" [disabled]="loading">
+        {{ loading ? "Entrando..." : "Entrar" }}
+      </ion-button>
+      <p class="ion-text-center">¿No tienes cuenta? <a routerLink="/register">Regístrate</a></p>
+    </ion-card-content>
+  </ion-card>
+</ion-content>

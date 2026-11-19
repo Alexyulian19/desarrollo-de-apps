@@ -1,0 +1,62 @@
+﻿<ion-header>
+  <ion-toolbar color="dark">
+    <ion-title>AppUber · Conductor</ion-title>
+    <ion-buttons slot="end"><ion-button (click)="logout()">Salir</ion-button></ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <ion-text color="danger" *ngIf="error"><p>{{ error }}</p></ion-text>
+  <ion-text color="success" *ngIf="message"><p>{{ message }}</p></ion-text>
+
+  <ion-card>
+    <ion-card-content>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <h2 style="margin:0 0 4px">{{ available ? 'Estás disponible' : 'Estás desconectado' }}</h2>
+          <p>{{ available ? 'Recibirás solicitudes de viaje cercanas.' : 'Conéctate para empezar a recibir viajes.' }}</p>
+        </div>
+        <ion-button [fill]="available ? 'outline' : 'solid'" (click)="toggleAvailability()" [disabled]="loading || !!trip">{{ available ? 'Desconectarme' : 'Conectarme' }}</ion-button>
+      </div>
+      <ion-segment [value]="mode" (ionChange)="setMode($any($event).detail.value)" style="margin-top:12px">
+        <ion-segment-button value="sim"><ion-label>Simular recorrido</ion-label></ion-segment-button>
+        <ion-segment-button value="gps"><ion-label>GPS real</ion-label></ion-segment-button>
+      </ion-segment>
+      <p style="margin-top:8px">{{ mode === 'sim' ? 'La moto avanza sola por las calles hacia el pasajero (ideal para la demostración).' : 'Se usa la ubicación real del dispositivo. En celular necesita HTTPS.' }}</p>
+    </ion-card-content>
+  </ion-card>
+
+  <div #mapEl style="height:320px;width:100%;border-radius:14px;overflow:hidden;margin:12px 0;"></div>
+
+  <ion-card *ngIf="trip">
+    <ion-card-header><ion-card-title>{{ TRIP_TITLE[trip.status] }}</ion-card-title></ion-card-header>
+    <ion-card-content>
+      <p *ngIf="!pickup">Esta solicitud no trae coordenadas. Toca el mapa para marcar el punto de recogida.</p>
+      <p><strong>{{ trip.request.origin_name }}</strong> → <strong>{{ trip.request.destination_name }}</strong></p>
+      <p *ngIf="trip.request.client">Pasajero: {{ trip.request.client.name }} · Tel. {{ trip.request.client.phone }}</p>
+      <p>Tarifa estimada: <strong>{{ formatCOP(trip.request.estimated_fare) }}</strong></p>
+      <ion-button *ngIf="trip.status === 'assigned'" expand="block" (click)="arrive()" [disabled]="loading">Llegué</ion-button>
+      <ion-button *ngIf="trip.status === 'driver_arrived'" expand="block" (click)="start()" [disabled]="loading">Iniciar viaje</ion-button>
+      <ion-button *ngIf="trip.status === 'in_progress'" expand="block" (click)="complete()" [disabled]="loading">Finalizar viaje</ion-button>
+    </ion-card-content>
+  </ion-card>
+
+  <ion-card *ngIf="!trip">
+    <ion-card-header><ion-card-title>Solicitudes de viaje</ion-card-title></ion-card-header>
+    <ion-card-content>
+      <p *ngIf="!available">Conéctate para ver las solicitudes.</p>
+      <p *ngIf="available && !visibleRequests.length">No hay solicitudes por ahora. Se actualiza cada 5 segundos.</p>
+      <ion-list *ngIf="available && visibleRequests.length">
+        <ion-item *ngFor="let r of visibleRequests" lines="full">
+          <ion-label class="ion-text-wrap">
+            <strong>{{ formatCOP(r.estimated_fare) }}</strong>
+            <p>{{ r.origin_name }} → {{ r.destination_name }}</p>
+            <p>{{ (r.client?.name || 'Pasajero') + distText(r) + awayText(r) }}</p>
+          </ion-label>
+          <ion-button slot="end" (click)="accept(r)" [disabled]="loading">Aceptar</ion-button>
+          <ion-button slot="end" fill="clear" (click)="reject(r.id)">Rechazar</ion-button>
+        </ion-item>
+      </ion-list>
+    </ion-card-content>
+  </ion-card>
+</ion-content>

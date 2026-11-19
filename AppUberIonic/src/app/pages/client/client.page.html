@@ -1,0 +1,112 @@
+﻿<ion-header>
+  <ion-toolbar color="dark">
+    <ion-title>AppUber · Cliente</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="logout()">Salir</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <ion-text color="danger" *ngIf="error"><p>{{ error }}</p></ion-text>
+  <ion-text color="success" *ngIf="message"><p>{{ message }}</p></ion-text>
+
+  <ion-card *ngIf="active">
+    <ion-card-header><ion-card-title>{{ STATUS_TEXT[active.status] || active.status }}</ion-card-title></ion-card-header>
+    <ion-card-content>
+      <p *ngIf="originName"><strong>{{ originName }}</strong> → <strong>{{ destinationName }}</strong></p>
+      <p *ngIf="pickupKm !== null">🏍️ Tu mototaxi está a <strong>{{ pickupText() }}</strong> de ti</p>
+      <p *ngIf="active.status === 'assigned' && !driverPoint">Tu conductor va en camino. Su ubicación aparecerá en el mapa en unos segundos.</p>
+      <div *ngIf="active.driver">
+        <p><strong>{{ active.driver.user.name }}</strong> ★ {{ active.driver.rating_average }}</p>
+        <p>Tel. {{ active.driver.user.phone }}</p>
+      </div>
+      <p *ngIf="active.vehicle">{{ active.vehicle.brand }} {{ active.vehicle.model }} · {{ active.vehicle.color }} · <strong>{{ active.vehicle.plate }}</strong></p>
+      <p>Tarifa estimada: <strong>{{ formatCOP(active.estimated_fare) }}</strong></p>
+    </ion-card-content>
+  </ion-card>
+
+  <ion-card *ngIf="!active">
+    <ion-card-header><ion-card-title>¿A dónde vas?</ion-card-title></ion-card-header>
+    <ion-card-content>
+      <ion-item>
+        <ion-select label="Origen" labelPlacement="stacked" placeholder="Elige el punto de partida…" [value]="selectValue(origin)" (ionChange)="handleOriginSelect($any($event).detail.value)">
+          <ion-select-option value="me">📍 Mi ubicación actual</ion-select-option>
+          <ion-select-option *ngFor="let p of PLACES; let i = index" [value]="'p' + i">{{ p.name }}</ion-select-option>
+          <ion-select-option *ngIf="selectValue(origin) === 'custom'" value="custom">{{ origin?.name }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <p *ngIf="geoMessage">{{ geoMessage }}</p>
+
+      <ion-item>
+        <ion-select label="Destino" labelPlacement="stacked" placeholder="Elige a dónde vas…" [value]="selectValue(destination)" (ionChange)="handleDestinationSelect($any($event).detail.value)">
+          <ion-select-option *ngFor="let p of PLACES; let i = index" [value]="'p' + i">{{ p.name }}</ion-select-option>
+          <ion-select-option *ngIf="selectValue(destination) === 'custom'" value="custom">{{ destination?.name }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <p class="ion-margin-top">¿No está en la lista? Busca una dirección de Neiva o tócala en el mapa. Se usará como:</p>
+      <ion-segment [value]="picking" (ionChange)="picking = $any($event).detail.value">
+        <ion-segment-button value="origin"><ion-label>Origen</ion-label></ion-segment-button>
+        <ion-segment-button value="destination"><ion-label>Destino</ion-label></ion-segment-button>
+      </ion-segment>
+      <ion-item>
+        <ion-input placeholder="Ej: Universidad Surcolombiana, Calle 8 # 5-20…" [(ngModel)]="query" (keyup.enter)="handleSearch()"></ion-input>
+      </ion-item>
+      <ion-button expand="block" fill="outline" (click)="handleSearch()" [disabled]="searching || query.trim().length < 3">{{ searching ? 'Buscando…' : 'Buscar' }}</ion-button>
+      <ion-list *ngIf="results.length">
+        <ion-item button *ngFor="let r of results" (click)="handleResult(r)">
+          <ion-label class="ion-text-wrap">{{ r.display_name }}</ion-label>
+        </ion-item>
+      </ion-list>
+    </ion-card-content>
+  </ion-card>
+
+  <div #mapEl style="height: 320px; width: 100%; border-radius: 14px; overflow: hidden; margin: 12px 0;"></div>
+
+  <ion-button *ngIf="active && CANCELLABLE.includes(active.status)" expand="block" color="danger" (click)="handleCancel()" [disabled]="loading">Cancelar viaje</ion-button>
+
+  <ion-card *ngIf="!active">
+    <ion-card-content>
+      <p><strong>Origen:</strong> {{ origin?.name || 'Sin marcar' }}</p>
+      <p><strong>Destino:</strong> {{ destination?.name || 'Sin marcar' }}</p>
+      <p *ngIf="!origin || !destination">Marca el origen y el destino para calcular la tarifa.</p>
+      <p *ngIf="origin && destination && samePoint">El origen y el destino deben ser distintos.</p>
+      <div *ngIf="origin && destination && !samePoint">
+        <div *ngIf="estimate">
+          <p>{{ estimate.distance_km }} km · {{ estimate.duration_min }} min — <strong>{{ formatCOP(estimate.estimated_fare) }}</strong></p>
+          <ion-button expand="block" (click)="handleRequest()" [disabled]="loading">Solicitar viaje</ion-button>
+        </div>
+        <ion-button *ngIf="!estimate" expand="block" (click)="handleEstimate()" [disabled]="loading">Calcular tarifa</ion-button>
+      </div>
+    </ion-card-content>
+  </ion-card>
+
+  <ion-card>
+    <ion-card-header><ion-card-title>Mis viajes</ion-card-title></ion-card-header>
+    <ion-card-content>
+      <p *ngIf="!trips.length">Aún no tienes viajes. Cuando termines uno aparecerá aquí.</p>
+      <ion-list *ngIf="trips.length">
+        <div *ngFor="let t of trips">
+          <ion-item>
+            <ion-label class="ion-text-wrap">
+              <strong>{{ formatCOP(t.final_fare || 0) }}</strong>
+              <p>{{ t.driver?.user?.name || 'Sin conductor' }} · {{ t.vehicle?.plate || '' }} · {{ tripDate(t) }}</p>
+            </ion-label>
+            <ion-button slot="end" fill="clear" *ngIf="t.status === 'completed' && ratingTrip !== t.id" (click)="openRating(t.id)">Calificar</ion-button>
+          </ion-item>
+          <div *ngIf="ratingTrip === t.id" class="ion-padding">
+            <ion-button *ngFor="let n of [1,2,3,4,5]" fill="clear" size="small" (click)="ratingScore = n">
+              <span [style.color]="n <= ratingScore ? '#f5a623' : '#ccc'" style="font-size: 22px">★</span>
+            </ion-button>
+            <ion-item>
+              <ion-textarea placeholder="Comentario (opcional)" [(ngModel)]="ratingComment"></ion-textarea>
+            </ion-item>
+            <ion-button (click)="handleRate(t.id)" [disabled]="loading">Enviar calificación</ion-button>
+            <ion-button fill="clear" (click)="ratingTrip = null">Cancelar</ion-button>
+          </div>
+        </div>
+      </ion-list>
+    </ion-card-content>
+  </ion-card>
+</ion-content>

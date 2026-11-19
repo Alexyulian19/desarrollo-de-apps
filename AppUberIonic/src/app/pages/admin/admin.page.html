@@ -1,0 +1,50 @@
+﻿<ion-header>
+  <ion-toolbar color="dark">
+    <ion-title>AppUber · Administrador</ion-title>
+    <ion-buttons slot="end"><ion-button (click)="logout()">Salir</ion-button></ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <ion-text color="danger" *ngIf="error"><p>{{ error }}</p></ion-text>
+  <ion-text color="success" *ngIf="message"><p>{{ message }}</p></ion-text>
+
+  <ion-card>
+    <ion-card-header><ion-card-title>Resumen</ion-card-title></ion-card-header>
+    <ion-card-content>
+      <p *ngIf="!stats">Cargando indicadores…</p>
+      <div *ngIf="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px">
+        <div *ngFor="let k of kpis" style="background:var(--ion-color-light);border-radius:12px;padding:14px">
+          <div style="font-size:1.5rem;font-weight:700">{{ k.value }}</div>
+          <div style="font-size:0.85rem;opacity:0.7">{{ k.label }}</div>
+        </div>
+      </div>
+    </ion-card-content>
+  </ion-card>
+
+  <ion-card>
+    <ion-card-header><ion-card-title>Conductores</ion-card-title></ion-card-header>
+    <ion-card-content>
+      <ion-segment [value]="filter" (ionChange)="setFilter($any($event).detail.value)">
+        <ion-segment-button value="all"><ion-label>Todos</ion-label></ion-segment-button>
+        <ion-segment-button value="pending"><ion-label>Pendientes</ion-label></ion-segment-button>
+      </ion-segment>
+      <p *ngIf="!drivers.length">No hay conductores para mostrar.</p>
+      <ion-list *ngIf="drivers.length">
+        <ion-item *ngFor="let d of drivers" lines="full">
+          <ion-label class="ion-text-wrap">
+            <strong>{{ d.user.name }}</strong>
+            <ion-badge [color]="badgeColor(d.approval_status)" style="margin-left:6px">{{ STATUS_LABEL[d.approval_status] }}</ion-badge>
+            <p>{{ d.user.email }} · Lic. {{ d.license_number }} · ★ {{ d.rating_average }}</p>
+            <p *ngIf="vehicleOf(d) as v">{{ v.brand }} {{ v.model }} {{ v.year }} · {{ v.plate }}</p>
+          </ion-label>
+          <div slot="end">
+            <ion-button *ngIf="d.approval_status !== 'approved'" size="small" (click)="setApproval(d, 'approved')" [disabled]="loading">Aprobar</ion-button>
+            <ion-button *ngIf="d.approval_status === 'approved'" size="small" fill="outline" (click)="setApproval(d, 'suspended')" [disabled]="loading">Suspender</ion-button>
+            <ion-button *ngIf="d.approval_status === 'pending'" size="small" fill="clear" color="danger" (click)="setApproval(d, 'rejected')" [disabled]="loading">Rechazar</ion-button>
+          </div>
+        </ion-item>
+      </ion-list>
+    </ion-card-content>
+  </ion-card>
+</ion-content>

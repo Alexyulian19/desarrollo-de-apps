@@ -1,0 +1,1 @@
+{ "/osrm": { "target": "https://routing.openstreetmap.de", "secure": true, "changeOrigin": true, "pathRewrite": { "^/osrm": "" } } }
