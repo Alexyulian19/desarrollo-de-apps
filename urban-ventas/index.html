@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0B0B0A">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -24,6 +24,8 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0B0B0A;--s1:#151412;--s2:#1D1C19;--ink:#F3EFE7;--mute:#958E82;--line:rgba(243,239,231,.08);--gold:#D9AE55;--goldf:#D4A84B;--ghost:#2B2924;--pos:#74D08F;--neg:#F28A72;--posb:rgba(116,208,143,.12);--negb:rgba(242,138,114,.12);--sh:none;--bar:#F3EFE7}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#0B0B0A;--s1:#151412;--s2:#1D1C19;--ink:#F3EFE7;--mute:#958E82;--line:rgba(243,239,231,.08);--gold:#D9AE55;--goldf:#D4A84B;--ghost:#2B2924;--pos:#74D08F;--neg:#F28A72;--posb:rgba(116,208,143,.12);--negb:rgba(242,138,114,.12);--sh:none;--bar:#F3EFE7}
 *{box-sizing:border-box;min-width:0}
+html,body,button,a,input{touch-action:manipulation}
+button,.tabs a{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--s1);padding:0 16px;font-weight:700}
@@ -505,6 +507,13 @@ document.addEventListener('click',e=>{
  if(t.dataset.g!=null&&grow){const i=+t.dataset.g,m=grow[i];$('gRead').innerHTML=`${esc(m.full)}: ${esc(money(m.v))} `+(i?pill(delta(m.v,grow[i-1].v))+` <span style="color:var(--mute);font-weight:500">vs. ${esc(grow[i-1].full.toLowerCase())}</span>`:'');return}
 });
 $('go').onclick=register;
+/* iPhone: toques rápidos en la caja sin zoom (cada toque cuenta) */
+{let sx=0,sy=0,mv=false;const pos=document.querySelector('.pos');
+ pos.addEventListener('touchstart',e=>{const p=e.touches[0];sx=p.clientX;sy=p.clientY;mv=e.touches.length>1},{passive:true});
+ pos.addEventListener('touchmove',e=>{const p=e.touches[0];if(e.touches.length>1||Math.abs(p.clientX-sx)>10||Math.abs(p.clientY-sy)>10)mv=true},{passive:true});
+ pos.addEventListener('touchend',e=>{if(e.target.closest('input'))return;if(e.cancelable)e.preventDefault();if(mv)return;const b=e.target.closest('button');if(b&&!b.disabled)b.click()},{passive:false});
+ document.addEventListener('gesturestart',e=>e.preventDefault());
+ let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<350&&!e.target.closest('input,select,textarea')&&e.cancelable){e.preventDefault();const b=e.target.closest('button,a');if(b&&!pos.contains(b))b.click()}lt=n},{passive:false});}
 $('whenB').onclick=()=>{custom=!custom;if(custom&&!$('fecha').value){const[d,h]=nowParts();$('fecha').value=d;$('hora').value=h}if(custom){const[d,h]=nowParts();if(!edit){$('fecha').value=d;$('hora').value=h}}renderPos()};
 $('fecha').addEventListener('change',renderPos);$('hora').addEventListener('change',renderPos);
 $('cancelEdit').onclick=()=>{edit=null;amt='';custom=false;renderPos()};
