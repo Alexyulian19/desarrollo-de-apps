@@ -1,1 +1,0 @@
-import{bt as J,xt as at}from"./main-OQNQNAR6.js";export{at as createGesture};
