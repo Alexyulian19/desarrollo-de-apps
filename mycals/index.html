@@ -463,13 +463,13 @@ function delEntry(id){const i=S.log.findIndex(x=>x.id===id);if(i<0)return;const 
 
 /* ---- foto + Gemini ---- */
 function fotoHTML(){
- if(!S.key)return `<div class="card2" style="margin-top:12px"><h3 style="font-size:18px">Activa las fotos con IA</h3><p class="note">Necesitas una clave gratis de Google Gemini. Se configura una sola vez y toma unos 2 minutos.</p><button class="cta" id="pKey" style="margin-top:12px">${ic('key',20)}Configurar clave</button></div>`;
+ const keyCard=`<div class="card2"><h3 style="font-size:18px">Activa el cálculo con IA</h3><p class="note">Para que la app calcule las calorías de la foto necesitas una clave gratis de Google Gemini. Se configura una sola vez.</p><button class="cta" id="pKey" style="margin-top:12px">${ic('key',20)}Configurar clave</button></div>`;
  if(A.res)return resultHTML();
- if(A.photo)return `<div class="pv"><img src="${A.photo.url}" alt="Foto de la comida">${A.busy?'<div class="scan"><i></i>Calculando calorías…</div>':`<button class="icb x" id="phX" aria-label="Quitar foto">${ic('x')}</button>`}</div>
+ if(A.photo)return `<div class="pv"><img src="${A.photo.url}" alt="Foto de la comida">${A.busy?'<div class="scan"><i></i>Calculando calorías…</div>':`<button class="icb x" id="phX" aria-label="Quitar foto">${ic('x')}</button>`}</div>`+(S.key?`
  <label class="fld"><span>Detalle opcional (ayuda a la IA)</span><input id="phH" maxlength="120" placeholder="Ej: media porción de arroz, sin aceite" value="${esc(A.hint)}" ${A.busy?'disabled':''}></label>
- <button class="cta" id="phGo" ${A.busy?'disabled':''}>${ic('spark',20)}${A.busy?'Analizando…':'Calcular calorías'}</button>`;
- return `<div class="cam" style="margin-top:12px"><label>${ic('cam',30)}Tomar foto<input type="file" accept="image/*" capture="environment" id="phCam"></label><label>${ic('img',30)}Galería<input type="file" accept="image/*" id="phGal"></label></div>
- <p class="note">Toma la foto desde arriba y con todo el plato a la vista. Si hay algo de referencia (un tenedor, una mano), el cálculo de la porción sale mejor.</p>`;
+ <button class="cta" id="phGo" ${A.busy?'disabled':''}>${ic('spark',20)}${A.busy?'Analizando…':'Calcular calorías'}</button>`:keyCard);
+ return `<div class="cam" style="margin-top:12px"><label>${ic('cam',30)}Tomar foto<input type="file" accept="image/*" capture="environment" id="phCam"></label><label>${ic('img',30)}Elegir de la galería<input type="file" accept="image/*" id="phGal"></label></div>
+ ${S.key?'<p class="note">Puedes tomar la foto en el momento o escoger una que ya tengas en tu galería. Sale mejor desde arriba y con todo el plato a la vista; si hay algo de referencia (un tenedor, una mano), el cálculo de la porción es más preciso.</p>':keyCard}`;
 }
 function resultHTML(){const R=A.res,tk=R.items.reduce((a,x)=>a+x.k100*x.g/100,0);
  return `<div class="pv" style="aspect-ratio:16/9"><img src="${A.photo.url}" alt=""></div>
@@ -523,7 +523,7 @@ function openKey(){A={...(A||{}),keyMode:true};
  <p class="note" style="margin-top:14px">La clave queda guardada solo en este celular. En el plan gratis, Google puede usar las fotos que envíes para mejorar sus productos; no le mandes fotos con información personal.</p>`,true)}
 async function saveKey(){const k=$('#kIn').value.trim();const msg=$('#kMsg');if(!k){msg.textContent='Pega tu clave primero';msg.className='bad';return}
  const prev=S.key;S.key=k;S.model='';msg.textContent='Probando la clave…';msg.className='note';$('#kSave').disabled=true;
- try{await gemini([{text:'Responde solo: ok'}],false);save();msg.textContent='¡Listo! La clave funciona.';msg.className='ok';setTimeout(()=>{const back=A&&A.mode;closeSheet();if(back==='foto'){openAdd(null,'foto')}else render()},900)}
+ try{await gemini([{text:'Responde solo: ok'}],false);save();msg.textContent='¡Listo! La clave funciona.';msg.className='ok';setTimeout(()=>{if(A&&A.mode==='foto'){A.keyMode=false;renderAdd();render();if(A.photo&&!A.res)analyze()}else{closeSheet();render()}},900)}
  catch(e){S.key=prev;msg.textContent=e.message;msg.className='bad';const b=$('#kSave');if(b)b.disabled=false}}
 
 /* ---- meta ---- */
@@ -611,7 +611,7 @@ document.addEventListener('input',e=>{const t=e.target;
 });
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='gAct'||t.id==='gObj'){calcGoal();return}
- if((t.id==='phCam'||t.id==='phGal')&&t.files&&t.files[0]){try{A.photo=await readImage(t.files[0]);A.res=null;renderAdd();analyze()}catch(err){toast(err.message)}}
+ if((t.id==='phCam'||t.id==='phGal')&&t.files&&t.files[0]){try{A.photo=await readImage(t.files[0]);A.res=null;renderAdd();if(S.key)analyze()}catch(err){toast(err.message)}}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sw').classList.contains('open'))closeSheet();if(e.key==='Enter'&&e.target.id==='aq'){e.preventDefault();e.target.blur();if(A.q.trim())offSearch()}});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e});
