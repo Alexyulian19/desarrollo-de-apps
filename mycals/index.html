@@ -491,13 +491,13 @@ function parseAI(txt){let t=String(txt||'').trim().replace(/^```(?:json)?/i,'').
 async function gemini(parts,json){
  const list=S.model?[S.model,...MODELS.filter(m=>m!==S.model)]:MODELS.slice();let last='';
  for(const m of list){let r;
-  try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(S.key)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts}],generationConfig:Object.assign({temperature:.2},json?{responseMimeType:'application/json'}:{})})})}catch(e){throw new Error('Sin conexión a internet')}
+  try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(S.key)}`,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({contents:[{parts}],generationConfig:Object.assign({temperature:.2},json?{responseMimeType:'application/json'}:{})})})}catch(e){throw new Error('Sin conexión a internet')}
   const j=await r.json().catch(()=>({}));
   if(r.ok){const txt=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).filter(p=>p.text&&!p.thought).map(p=>p.text).join('');if(!txt){last='La IA no respondió (puede que la foto haya sido bloqueada)';continue}if(S.model!==m){S.model=m;save()}return txt}
-  const msg=(j.error&&j.error.message)||('Error '+r.status);
-  if(/api key not valid|API_KEY_INVALID/i.test(msg))throw new Error('La clave de Gemini no es válida. Revísala en Perfil.');
-  if(r.status===403)throw new Error('La clave no tiene permiso para usar Gemini. Crea una nueva en Google AI Studio.');
-  last=r.status===429?'Llegaste al límite gratis por ahora. Espera un minuto y vuelve a intentar.':msg;
+  const msg=(j.error&&j.error.message)||('Error '+r.status);const st=(j.error&&j.error.status)||'';
+  if(/api key not valid|API_KEY_INVALID/i.test(msg))throw new Error('La clave de Gemini no es válida: revisa que la copiaste completa.');
+  if(r.status===429){last='Llegaste al límite gratis por ahora. Espera un minuto y vuelve a intentar.';continue}
+  last=(r.status===403?'Google no dio permiso':'Google respondió con error')+' ('+r.status+(st?' '+st:'')+'): '+String(msg).slice(0,220);
  }
  throw new Error(last||'No se pudo usar Gemini');
 }
@@ -516,12 +516,12 @@ function openKey(){A={...(A||{}),keyMode:true};
  sheet(shh('Clave gratis de Gemini')+`<div class="card2"><b>Cómo sacarla (desde el celular):</b><ol>
  <li>Abre <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> e inicia sesión con tu cuenta de Google.</li>
  <li>Acepta los términos si te los pide y toca <b>Crear clave de API</b> (Create API key).</li>
- <li>Copia la clave (empieza por <b>AIza…</b>) y pégala aquí abajo.</li></ol></div>
- <label class="fld"><span>Tu clave</span><input id="kIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…" value="${esc(S.key)}"></label>
+ <li>Copia la clave (empieza por <b>AQ.</b> o <b>AIza</b>) con el botón de copiar y pégala aquí abajo.</li></ol></div>
+ <label class="fld"><span>Tu clave</span><input id="kIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AQ.… o AIza…" value="${esc(S.key)}"></label>
  <p class="note" id="kMsg" style="min-height:21px;margin-bottom:10px"></p>
  <button class="cta" id="kSave">${ic('check',20,2.4)}Guardar y probar</button>${S.key?`<button class="ghost danger" id="kDel">Quitar clave</button>`:''}
  <p class="note" style="margin-top:14px">La clave queda guardada solo en este celular. En el plan gratis, Google puede usar las fotos que envíes para mejorar sus productos; no le mandes fotos con información personal.</p>`,true)}
-async function saveKey(){const k=$('#kIn').value.trim();const msg=$('#kMsg');if(!k){msg.textContent='Pega tu clave primero';msg.className='bad';return}
+async function saveKey(){const k=$('#kIn').value.replace(/\s+/g,'');const msg=$('#kMsg');if(!k){msg.textContent='Pega tu clave primero';msg.className='bad';return}
  const prev=S.key;S.key=k;S.model='';msg.textContent='Probando la clave…';msg.className='note';$('#kSave').disabled=true;
  try{await gemini([{text:'Responde solo: ok'}],false);save();msg.textContent='¡Listo! La clave funciona.';msg.className='ok';setTimeout(()=>{if(A&&A.mode==='foto'){A.keyMode=false;renderAdd();render();if(A.photo&&!A.res)analyze()}else{closeSheet();render()}},900)}
  catch(e){S.key=prev;msg.textContent=e.message;msg.className='bad';const b=$('#kSave');if(b)b.disabled=false}}
